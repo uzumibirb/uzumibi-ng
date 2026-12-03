@@ -1,6 +1,8 @@
 ---
 name: setup-picoruby-worker
 description: Set up a PicoRuby Rack application on Cloudflare Workers with the Cloudflare CLI (cf). Use for Uzumibi NG projects, including Sinatra routes, Rack sessions, Workers AI inference, or streaming responses with server-sent events (SSE).
+metadata:
+  version: "0.1.0"
 ---
 
 # Set up a PicoRuby Rack Worker
