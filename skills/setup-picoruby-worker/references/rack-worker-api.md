@@ -104,10 +104,13 @@ Rackup::Handler::CloudflareWorker.run(app)
 ```
 
 ```sh
-base=http://127.0.0.1:8787
-jar=$(mktemp)
-curl -i -c "$jar" -X POST "$base/name/Ada"  # 200, Saved and a Set-Cookie header
-curl -i -b "$jar" "$base/name"              # 200, Ada
-curl -i "$base/name"                        # 200, Guest
-rm "$jar"
+(
+  set -e
+  base=http://127.0.0.1:8787
+  jar=$(mktemp)
+  trap 'rm -f "$jar"' EXIT
+  curl -q -fsS -c "$jar" -X POST "$base/name/Ada"  # Saved
+  curl -q -fsS -b "$jar" "$base/name"              # Ada
+  curl -q -fsS "$base/name"                        # Guest
+)
 ```

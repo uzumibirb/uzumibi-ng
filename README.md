@@ -18,10 +18,10 @@ From the root of the project where you use Claude Code or Codex, run this comman
 npx skills add uzumibirb/uzumibi-ng --skill setup-picoruby-worker --agent claude-code codex -y
 ```
 
-To install the skill from the `v0.1.0` release, use the tagged repository name.
+To install the skill from the `v0.1.1` release, use the tagged repository name.
 
 ```sh
-npx skills add uzumibirb/uzumibi-ng@v0.1.0 --skill setup-picoruby-worker --agent claude-code codex -y
+npx skills add uzumibirb/uzumibi-ng@v0.1.1 --skill setup-picoruby-worker --agent claude-code codex -y
 ```
 
 Open your agent in the same project and enter the corresponding prompt.

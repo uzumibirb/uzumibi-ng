@@ -2,7 +2,7 @@
 name: setup-picoruby-worker
 description: Set up a PicoRuby Rack application on Cloudflare Workers with the Cloudflare CLI (cf). Use for Uzumibi NG projects, including Sinatra routes, Rack sessions, Workers AI inference, or streaming responses with server-sent events (SSE).
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Set up a PicoRuby Rack Worker
@@ -55,10 +55,10 @@ Edit the Rack app in `app.rb`. Register the final app (including any middleware)
 - **Plain Rack.** The `picoruby-rack` starter already supplies the Ruby app, JS entrypoint and Rake build. For a stateless endpoint, edit its Rack callable and return `[status, headers, body]`.
 - **Worker APIs and Wasm.** The starter's `build_config.rb` selects `picoruby-cloudflare-worker-wasm` 0.11.0 automatically. Consult the runtime docs at the revision selected by the build when using KV, D1 or another binding, or when debugging the Rack request/response adapter. Access bindings through `env["cloudflare.env"]`. Rebuild to regenerate the matched JS, Wasm and bytecode in `generated/worker/`. [Starter build configuration](https://github.com/uzumibirb/picoruby-rack/blob/5e9eb8579977b7f24f9ceb8e7f7b7898086e61bb/build_config.rb) · [Worker runtime and examples](https://github.com/udzura/picoruby-cloudflare-worker-wasm)
 - **Sinatra routes.** Add `picoruby-sinatra-covers` using the revision in the bundled API reference. Define a modular `App < Sinatra::Base` in `app.rb` and pass `App` to the handler. The supported subset includes GET/POST routes, named parameters and the JSON helper. [Sinatra subset and examples](https://github.com/udzura/picoruby-sinatra-covers)
-- **Persistent Rack sessions.** Add `conf.gem github: "udzura/picoruby-rack-sessions-cloudflare", branch: "main"` when the app needs server-side session data between requests. This middleware works with either a plain Rack callable or a Sinatra app with built-in sessions disabled. [Session stores and examples](https://github.com/udzura/picoruby-rack-sessions-cloudflare)
+- **Persistent Rack sessions.** When the app needs server-side sessions, copy the `picoruby-rack-sessions-cloudflare` declaration, including its pinned `checksum_hash`, from the [Rack session example](references/rack-worker-api.md#3-wrap-a-sinatra-app-in-rack-session-middleware). The middleware works with either a plain Rack callable or a Sinatra app with built-in sessions disabled.
   - For KV-backed sessions, configure the `SESSIONS` namespace binding and wrap the app with `Rack::Session::CloudflareKV.new(app, { binding: "SESSIONS" })`. KV reads are eventually consistent.
   - For Durable Object sessions, use `Rack::Session::DurableObject` with the `SESSION` binding. Expose the runtime's `PicoRubyDurableObject` class from the Worker entrypoint and configure its SQLite storage lifecycle in the cf configuration.
-  - Register the wrapped app. Write a value to `env["rack.session"]` on one request, then send the returned cookie on a second request and verify the value. Use `secure: false` for a local HTTP test and keep secure cookies enabled for HTTPS.
+  - Register the wrapped app. Use the example’s temporary cookie jar to replay the session and check the response bodies. Use `secure: false` for a local HTTP test and keep secure cookies enabled for HTTPS.
 
 ## Workers AI
 
