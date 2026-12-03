@@ -1,0 +1,57 @@
+---
+name: setup-picoruby-worker
+description: Scaffold a PicoRuby Rack application on Cloudflare Workers, configure the Cloudflare CLI (cf), and verify the Wasm Worker locally. Use when starting an Uzumibi NG project, including one that needs Sinatra routes or persistent Rack sessions.
+---
+
+# Set up a PicoRuby Rack Worker
+
+## Create the project
+
+Use the requested project name in place of `my-worker`. Start in its parent directory. If the destination already contains a PicoRuby app, inspect its build and configuration and resume at the first missing step.
+
+Have Git, Node.js LTS with npm, Ruby 3.2+ with Bundler, and Emscripten 5+ (`emcc` and `emar`) on PATH. Check `cf --version`. The Cloudflare CLI is available as `npx cf` if a global installation is unavailable.
+
+Use C3 for the scaffold step. It understands GitHub templates, sets the Worker name, and installs the project's Node dependencies. Plain `cf init` scaffolds a different Worker. [PicoRuby Rack template](https://github.com/uzumibirb/picoruby-rack)
+
+```sh
+npm create cloudflare@latest my-worker -- \
+  --category remote-template --template uzumibirb/picoruby-rack \
+  --template-mode git --no-deploy
+cd my-worker
+bundle install
+bundle exec rake doctor
+```
+
+The first `doctor` fetches a PicoRuby release with its submodules. To reuse a prepared checkout, set `PICORUBY_ROOT` to its absolute path before running Rake.
+
+## Enable cf and verify the Worker
+
+The starter ships a Wrangler configuration with a custom Wasm build. If `cloudflare.config.ts` is absent, migrate from the generated project root before running `cf build` or `cf dev`. If the project already has a cf configuration, inspect it and proceed to verification. [Cloudflare migration guide](https://developers.cloudflare.com/cf/wrangler/migrate/)
+
+```sh
+cf migrate wrangler.jsonc --bundler wrangler --dry-run
+cf migrate wrangler.jsonc --bundler wrangler
+```
+
+Check that `cloudflare.config.ts` points to `src/index.js` and carries over the Worker variables. In `wrangler.config.ts`, confirm that the build invokes `bundle exec rake build`, watches `app.rb` and `build_config.rb`, and imports `**/*.bin` as Data. Resolve any required migration items before continuing.
+
+Keep `wrangler.jsonc` because the Ruby build reads it to generate the binding registry. When adding a binding after migration, use the same binding name and resource type in both `wrangler.jsonc` and `cloudflare.config.ts`. The first tells PicoRuby which Ruby proxy to expose. The second binds the resource to the Worker.
+
+```sh
+cf build
+cf dev
+```
+
+From another shell, request `/` at the local URL printed by `cf dev`, for example `curl -i http://127.0.0.1:8787/`. For the unchanged starter, check for HTTP 200 and `Hello from PicoRuby on Cloudflare!`. For a customized app, exercise its route and check the expected body. Stop the dev server after verification unless the user wants it left running. Local setup ends here. Deploy with `cf deploy` only when requested.
+
+## Choose the application components
+
+Edit the Rack app in `app.rb`. Register the final app (including any middleware) once with `Rackup::Handler::CloudflareWorker.run(app)`. Add optional mrbgems in the Worker cross-build in `build_config.rb`, after `conf.cloudflare_worker!` and before `conf.worker_export`. Rebuild and exercise each added feature locally.
+
+- **Plain Rack.** The `picoruby-rack` starter already supplies the Ruby app, JS entrypoint and Rake build. For a stateless endpoint, edit its Rack callable and return `[status, headers, body]`.
+- **Worker APIs and Wasm.** The template's build pulls in `picoruby-cloudflare-worker-wasm` automatically. Consult the runtime docs at the revision selected by the build when using KV, D1 or another binding, or when debugging the Rack request/response adapter. Access bindings through `env["cloudflare.env"]`. Rebuild to regenerate the matched JS, Wasm and bytecode in `generated/worker/`. [Worker runtime and examples](https://github.com/udzura/picoruby-cloudflare-worker-wasm)
+- **Sinatra routes.** Add `picoruby-sinatra-covers` using the template's `AGENTS.md` example. Define a modular `App < Sinatra::Base` in `app.rb` and pass `App` to the handler. The supported subset includes GET/POST routes, named parameters and the JSON helper. [Sinatra subset and examples](https://github.com/udzura/picoruby-sinatra-covers)
+- **Persistent Rack sessions.** Add `conf.gem github: "udzura/picoruby-rack-sessions-cloudflare"` when the app needs server-side session data between requests. This middleware works with either a plain Rack callable or a Sinatra app with built-in sessions disabled. [Session stores and examples](https://github.com/udzura/picoruby-rack-sessions-cloudflare)
+  - For KV-backed sessions, configure the `SESSIONS` namespace binding and wrap the app with `Rack::Session::CloudflareKV.new(app, { binding: "SESSIONS" })`. KV reads are eventually consistent.
+  - For Durable Object sessions, use `Rack::Session::DurableObject` with the `SESSION` binding. Expose the runtime's `PicoRubyDurableObject` class from the Worker entrypoint and configure its SQLite storage lifecycle in the cf configuration.
+  - Register the wrapped app. Write a value to `env["rack.session"]` on one request, then send the returned cookie on a second request and verify the value. Use `secure: false` for a local HTTP test and keep secure cookies enabled for HTTPS.
