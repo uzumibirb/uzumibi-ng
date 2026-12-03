@@ -10,6 +10,21 @@ Uzumibi NG is a new generation of Uzumibi. The [original Uzumibi](https://github
 
 - [Set up a PicoRuby Rack Worker](skills/setup-picoruby-worker/SKILL.md) covers project creation, local verification with the Cloudflare CLI, and optional Sinatra routes and Rack session stores.
 
+### Install and use the skill
+
+From the root of the project where you use Claude Code or Codex, run this command to install the skill for both agents. To install it for just one, pass only `claude-code` or `codex` after `--agent`.
+
+```sh
+npx skills add uzumibirb/uzumibi-ng --skill setup-picoruby-worker --agent claude-code codex -y
+```
+
+Open your agent in the same project and enter the corresponding prompt.
+
+| Agent | Example prompt |
+| --- | --- |
+| Claude Code | `/setup-picoruby-worker Create a PicoRuby Rack Worker named my-worker and verify it locally.` |
+| Codex | `$setup-picoruby-worker Create a PicoRuby Rack Worker named my-worker and verify it locally.` |
+
 ## License
 
 [MIT License](LICENSE)
